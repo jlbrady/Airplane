@@ -1,13 +1,23 @@
+import argparse
+from dataclasses import replace
+
 from flight_tracker.provider_aviationstack import AviationstackClient, FlightApiError
-from flight_tracker.settings import DEFAULT_API, DEFAULT_OBSERVER, DEFAULT_VISIBILITY
+from flight_tracker.settings import (
+    DEFAULT_API,
+    DEFAULT_OBSERVER_KEY,
+    DEFAULT_VISIBILITY,
+    OBSERVER_LOCATIONS,
+    get_observer,
+)
 from flight_tracker.tracker import filter_visible_flights
 
 
-def describe_observer() -> str:
+def describe_observer(location_key: str = DEFAULT_OBSERVER_KEY) -> str:
+    observer = get_observer(location_key)
     return (
-        f"Observer: {DEFAULT_OBSERVER.address} "
-        f"(lat={DEFAULT_OBSERVER.latitude}, lon={DEFAULT_OBSERVER.longitude}), "
-        f"view bearing={DEFAULT_OBSERVER.view_bearing_degrees} degrees"
+        f"Observer [{location_key}]: {observer.address} "
+        f"(lat={observer.latitude}, lon={observer.longitude}), "
+        f"view bearing={observer.view_bearing_degrees} degrees"
     )
 
 
@@ -20,14 +30,41 @@ def format_visible_flight_line(
     return f"{callsign}: {origin} -> {destination} ({distance_km:.1f} km)"
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Track visible flights by observer viewpoint.")
+    parser.add_argument(
+        "--location",
+        default=DEFAULT_OBSERVER_KEY,
+        choices=sorted(OBSERVER_LOCATIONS.keys()),
+        help="Saved observer location profile.",
+    )
+    parser.add_argument(
+        "--max-distance-km",
+        type=float,
+        default=DEFAULT_VISIBILITY.max_distance_km,
+        help="Visibility radius in kilometers.",
+    )
+    parser.add_argument(
+        "--max-pages",
+        type=int,
+        default=3,
+        help="Number of aviationstack pages to query (100 flights/page).",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
-    print(describe_observer())
+    args = parse_args()
+    observer = get_observer(args.location)
+    visibility = replace(DEFAULT_VISIBILITY, max_distance_km=args.max_distance_km)
+
+    print(describe_observer(args.location))
     print("Fetching active flights...")
 
     try:
         client = AviationstackClient(DEFAULT_API)
-        flights = client.fetch_active_boston_flights()
-        visible = filter_visible_flights(flights, DEFAULT_OBSERVER, DEFAULT_VISIBILITY)
+        flights = client.fetch_active_flights(max_pages=args.max_pages)
+        visible = filter_visible_flights(flights, observer, visibility)
     except FlightApiError as exc:
         print(f"Error: {exc}")
         print("Set a valid API key in constants.py or AVIATIONSTACK_API_KEY.")

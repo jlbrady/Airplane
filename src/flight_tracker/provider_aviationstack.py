@@ -20,17 +20,26 @@ class AviationstackClient:
         if not self._api_key:
             raise FlightApiError("Missing Aviationstack API key.")
 
-    def fetch_active_boston_flights(self) -> list[FlightSnapshot]:
-        departures = self._get_flights({"dep_icao": "KBOS", "flight_status": "active"})
-        arrivals = self._get_flights({"arr_icao": "KBOS", "flight_status": "active"})
+    def fetch_active_flights(self, max_pages: int = 3, page_limit: int = 100) -> list[FlightSnapshot]:
         by_identity: dict[str, FlightSnapshot] = {}
-        for flight in departures + arrivals:
-            identity = f"{flight.callsign}|{flight.departure_code}|{flight.destination_code}"
-            by_identity[identity] = flight
+        for page in range(max_pages):
+            offset = page * page_limit
+            page_flights = self._get_flights(
+                {
+                    "flight_status": "active",
+                    "limit": str(page_limit),
+                    "offset": str(offset),
+                }
+            )
+            if not page_flights:
+                break
+            for flight in page_flights:
+                identity = f"{flight.callsign}|{flight.departure_code}|{flight.destination_code}"
+                by_identity[identity] = flight
         return list(by_identity.values())
 
     def _get_flights(self, extra_params: dict[str, str]) -> list[FlightSnapshot]:
-        params = {"access_key": self._api_key, "limit": "100"}
+        params = {"access_key": self._api_key}
         params.update(extra_params)
         url = f"{self._settings.base_url}/flights?{urlencode(params)}"
         with urlopen(url, timeout=self._settings.timeout_seconds) as response:

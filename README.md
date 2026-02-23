@@ -17,3 +17,15 @@ $env:PYTHONPATH="src"
 python -m flight_tracker
 pytest
 ```
+
+## Location Profiles
+
+- Default: `boston_causeway` (50 Causeway St, Boston, MA, 20 degrees)
+- Test: `allen_arrowhead` (418 Arrowhead Dr, Allen, TX, 20 degrees)
+
+Example test run in Allen:
+
+```powershell
+$env:PYTHONPATH="src"
+python -m flight_tracker --location allen_arrowhead --max-distance-km 60 --max-pages 4
+```
