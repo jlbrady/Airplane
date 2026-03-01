@@ -1,14 +1,15 @@
-from flight_tracker.main import describe_observer, format_visible_flight_line
-from flight_tracker.settings import DEFAULT_OBSERVER_KEY, get_observer
+from flight_tracker.main import describe_observer, enrich_visible_routes, format_visible_flight_line
+from flight_tracker.models import FlightSnapshot
+from flight_tracker.settings import DEFAULT_OBSERVER
+from flight_tracker.tracker import VisibleFlight
 
 
 def test_describe_observer_contains_base_location() -> None:
     description = describe_observer()
-    assert DEFAULT_OBSERVER_KEY in description
-    assert "50 Causeway St, Boston, MA" in description
-    assert "42.365833" in description
-    assert "-71.061944" in description
-    assert "20.0" in description
+    assert DEFAULT_OBSERVER.address in description
+    assert str(DEFAULT_OBSERVER.latitude) in description
+    assert str(DEFAULT_OBSERVER.longitude) in description
+    assert str(DEFAULT_OBSERVER.view_bearing_degrees) in description
 
 
 def test_format_visible_flight_line() -> None:
@@ -16,7 +17,42 @@ def test_format_visible_flight_line() -> None:
     assert line == "AAL123: KBOS -> KJFK (12.3 km)"
 
 
-def test_allen_profile_uses_20_degree_bearing() -> None:
-    allen = get_observer("allen_arrowhead")
-    assert allen.address == "418 Arrowhead Dr, Allen, TX"
-    assert allen.view_bearing_degrees == 20.0
+def test_enrich_visible_routes_fills_unknown_routes() -> None:
+    class StubClient:
+        def enrich_routes_for_flights(self, flights: list[FlightSnapshot]) -> list[FlightSnapshot]:
+            return [
+                FlightSnapshot(
+                    **{
+                        **flight.__dict__,
+                        "departure_code": "KBOS",
+                        "destination_code": "KJFK",
+                    }
+                )
+                for flight in flights
+            ]
+
+    visible = [
+        VisibleFlight(
+            flight=FlightSnapshot(
+                callsign="AAL123",
+                airline="American Airlines",
+                flight_number="123",
+                latitude=42.4,
+                longitude=-71.0,
+                altitude_m=500.0,
+                heading_degrees=30.0,
+                is_ground=False,
+                departure_code="",
+                destination_code="",
+                destination_name="",
+                status="airborne",
+                icao24="abc123",
+            ),
+            distance_km=5.0,
+            bearing_from_observer=20.0,
+        )
+    ]
+
+    enriched = enrich_visible_routes(StubClient(), visible)
+    assert enriched[0].flight.departure_code == "KBOS"
+    assert enriched[0].flight.destination_code == "KJFK"

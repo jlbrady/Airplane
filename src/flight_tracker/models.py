@@ -14,3 +14,5 @@ class FlightSnapshot:
     departure_code: str
     destination_code: str
     destination_name: str
+    status: str = ""
+    icao24: str = ""

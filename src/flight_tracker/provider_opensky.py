@@ -1,0 +1,229 @@
+import json
+import time
+from dataclasses import replace
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+from flight_tracker.geo import bounding_box_for_radius_km
+from flight_tracker.models import FlightSnapshot
+from flight_tracker.settings import ApiSettings, ObserverLocation
+
+
+class FlightApiError(RuntimeError):
+    pass
+
+
+class OpenSkyClient:
+    def __init__(self, settings: ApiSettings) -> None:
+        self._settings = settings
+
+    def fetch_nearby_flights(
+        self,
+        observer: ObserverLocation,
+        radius_km: float,
+    ) -> list[FlightSnapshot]:
+        lamin, lomin, lamax, lomax = bounding_box_for_radius_km(
+            observer.latitude,
+            observer.longitude,
+            radius_km,
+        )
+
+        states_payload = self._get_json(
+            "/states/all",
+            {
+                "lamin": f"{lamin:.6f}",
+                "lomin": f"{lomin:.6f}",
+                "lamax": f"{lamax:.6f}",
+                "lomax": f"{lomax:.6f}",
+            },
+        )
+        state_rows = states_payload.get("states")
+        if state_rows is None:
+            return []
+        if not isinstance(state_rows, list):
+            raise FlightApiError("Unexpected response shape from OpenSky states endpoint.")
+
+        route_by_icao24, route_by_callsign = self._load_recent_routes()
+
+        snapshots: list[FlightSnapshot] = []
+        for row in state_rows:
+            snapshot = self._parse_state(row, route_by_icao24, route_by_callsign)
+            if snapshot is not None:
+                snapshots.append(snapshot)
+        return snapshots
+
+    def enrich_routes_for_flights(self, flights: list[FlightSnapshot]) -> list[FlightSnapshot]:
+        route_cache: dict[str, tuple[str, str]] = {}
+        enriched: list[FlightSnapshot] = []
+
+        for flight in flights:
+            if flight.departure_code or flight.destination_code or not flight.icao24:
+                enriched.append(flight)
+                continue
+
+            route = route_cache.get(flight.icao24)
+            if route is None:
+                route = self._load_recent_route_for_aircraft(flight.icao24)
+                if route is not None:
+                    route_cache[flight.icao24] = route
+
+            if route is None:
+                enriched.append(flight)
+                continue
+
+            enriched.append(
+                replace(
+                    flight,
+                    departure_code=route[0],
+                    destination_code=route[1],
+                )
+            )
+
+        return enriched
+
+    def _load_recent_routes(self) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+        now = int(time.time())
+        recent_flights = self._get_json(
+            "/flights/all",
+            {
+                "begin": str(now - self._settings.history_window_seconds),
+                "end": str(now),
+            },
+            allow_404=True,
+        )
+
+        if not isinstance(recent_flights, list):
+            raise FlightApiError("Unexpected response shape from OpenSky flights endpoint.")
+
+        by_icao24: dict[str, tuple[int, tuple[str, str]]] = {}
+        by_callsign: dict[str, tuple[int, tuple[str, str]]] = {}
+
+        for item in recent_flights:
+            if not isinstance(item, dict):
+                continue
+
+            departure = str(item.get("estDepartureAirport") or "").strip()
+            arrival = str(item.get("estArrivalAirport") or "").strip()
+            if not departure and not arrival:
+                continue
+
+            last_seen = int(item.get("lastSeen") or 0)
+            route = (departure, arrival)
+
+            icao24 = str(item.get("icao24") or "").strip().lower()
+            if icao24:
+                current = by_icao24.get(icao24)
+                if current is None or last_seen >= current[0]:
+                    by_icao24[icao24] = (last_seen, route)
+
+            callsign = str(item.get("callsign") or "").strip()
+            if callsign:
+                current = by_callsign.get(callsign)
+                if current is None or last_seen >= current[0]:
+                    by_callsign[callsign] = (last_seen, route)
+
+        return (
+            {key: value[1] for key, value in by_icao24.items()},
+            {key: value[1] for key, value in by_callsign.items()},
+        )
+
+    def _load_recent_route_for_aircraft(self, icao24: str) -> tuple[str, str] | None:
+        now = int(time.time())
+        flights = self._get_json(
+            "/flights/aircraft",
+            {
+                "icao24": icao24,
+                "begin": str(now - self._settings.history_window_seconds),
+                "end": str(now),
+            },
+            allow_404=True,
+        )
+        if not isinstance(flights, list):
+            raise FlightApiError("Unexpected response shape from OpenSky aircraft endpoint.")
+
+        best_last_seen = -1
+        best_route: tuple[str, str] | None = None
+        for item in flights:
+            if not isinstance(item, dict):
+                continue
+            departure = str(item.get("estDepartureAirport") or "").strip()
+            arrival = str(item.get("estArrivalAirport") or "").strip()
+            if not departure and not arrival:
+                continue
+            last_seen = int(item.get("lastSeen") or 0)
+            if last_seen >= best_last_seen:
+                best_last_seen = last_seen
+                best_route = (departure, arrival)
+        return best_route
+
+    def _parse_state(
+        self,
+        row: object,
+        route_by_icao24: dict[str, tuple[str, str]],
+        route_by_callsign: dict[str, tuple[str, str]],
+    ) -> FlightSnapshot | None:
+        if not isinstance(row, list) or len(row) < 17:
+            return None
+
+        icao24 = str(row[0] or "").strip().lower()
+        callsign = str(row[1] or "").strip()
+        longitude = _to_float(row[5])
+        latitude = _to_float(row[6])
+        if latitude is None or longitude is None:
+            return None
+
+        baro_altitude = _to_float(row[7])
+        on_ground = bool(row[8])
+        true_track = _to_float(row[10]) or 0.0
+        geo_altitude = _to_float(row[13])
+
+        departure_code = ""
+        destination_code = ""
+        route = route_by_icao24.get(icao24)
+        if route is None and callsign:
+            route = route_by_callsign.get(callsign)
+        if route is not None:
+            departure_code, destination_code = route
+
+        return FlightSnapshot(
+            callsign=callsign or icao24,
+            airline="",
+            flight_number=callsign or icao24,
+            latitude=latitude,
+            longitude=longitude,
+            altitude_m=geo_altitude or baro_altitude or 0.0,
+            heading_degrees=true_track,
+            is_ground=on_ground,
+            departure_code=departure_code,
+            destination_code=destination_code,
+            destination_name="",
+            status="on_ground" if on_ground else "airborne",
+            icao24=icao24,
+        )
+
+    def _get_json(
+        self,
+        path: str,
+        params: dict[str, str],
+        allow_404: bool = False,
+    ) -> object:
+        url = f"{self._settings.base_url}{path}?{urlencode(params)}"
+        try:
+            with urlopen(url, timeout=self._settings.timeout_seconds) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            if allow_404 and exc.code == 404:
+                return []
+            raise FlightApiError(f"OpenSky request failed ({exc.code}) for {path}.") from exc
+        except Exception as exc:
+            raise FlightApiError(f"OpenSky request failed for {path}: {exc}") from exc
+
+
+def _to_float(value: object) -> float | None:
+    try:
+        if value is None:
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None

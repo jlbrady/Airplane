@@ -2,6 +2,7 @@ import math
 
 
 EARTH_RADIUS_KM = 6371.0088
+KM_PER_DEGREE_LAT = 111.32
 
 
 def haversine_km(
@@ -46,3 +47,23 @@ def initial_bearing_degrees(
 def angular_difference_degrees(a: float, b: float) -> float:
     diff = abs((a - b) % 360.0)
     return min(diff, 360.0 - diff)
+
+
+def bounding_box_for_radius_km(
+    latitude: float,
+    longitude: float,
+    radius_km: float,
+) -> tuple[float, float, float, float]:
+    lat_delta = radius_km / KM_PER_DEGREE_LAT
+    cos_lat = math.cos(math.radians(latitude))
+    if abs(cos_lat) < 1e-6:
+        lon_delta = 180.0
+    else:
+        lon_delta = radius_km / (KM_PER_DEGREE_LAT * cos_lat)
+
+    return (
+        latitude - lat_delta,
+        longitude - lon_delta,
+        latitude + lat_delta,
+        longitude + lon_delta,
+    )
