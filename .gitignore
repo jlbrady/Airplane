@@ -6,3 +6,4 @@ __pycache__/
 .coverage
 htmlcov/
 .vscode/
+opensky_credentials.local.json

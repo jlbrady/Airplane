@@ -1,9 +1,10 @@
 import json
 import time
 from dataclasses import replace
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from flight_tracker.geo import bounding_box_for_radius_km
 from flight_tracker.models import FlightSnapshot
@@ -17,6 +18,9 @@ class FlightApiError(RuntimeError):
 class OpenSkyClient:
     def __init__(self, settings: ApiSettings) -> None:
         self._settings = settings
+        self._access_token = ""
+        self._access_token_expires_at = 0.0
+        self._client_id, self._client_secret = self._load_credentials()
 
     def fetch_nearby_flights(
         self,
@@ -210,7 +214,8 @@ class OpenSkyClient:
     ) -> object:
         url = f"{self._settings.base_url}{path}?{urlencode(params)}"
         try:
-            with urlopen(url, timeout=self._settings.timeout_seconds) as response:
+            request = Request(url, headers=self._auth_headers())
+            with urlopen(request, timeout=self._settings.timeout_seconds) as response:
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             if allow_404 and exc.code == 404:
@@ -218,6 +223,65 @@ class OpenSkyClient:
             raise FlightApiError(f"OpenSky request failed ({exc.code}) for {path}.") from exc
         except Exception as exc:
             raise FlightApiError(f"OpenSky request failed for {path}: {exc}") from exc
+
+    def _auth_headers(self) -> dict[str, str]:
+        token = self._get_access_token()
+        if not token:
+            return {}
+        return {"Authorization": f"Bearer {token}"}
+
+    def _get_access_token(self) -> str:
+        if not self._client_id or not self._client_secret:
+            return ""
+
+        if self._access_token and time.time() < self._access_token_expires_at:
+            return self._access_token
+
+        token_url = (
+            "https://auth.opensky-network.org/auth/realms/opensky-network/"
+            "protocol/openid-connect/token"
+        )
+        body = urlencode(
+            {
+                "grant_type": "client_credentials",
+                "client_id": self._client_id,
+                "client_secret": self._client_secret,
+            }
+        ).encode("ascii")
+        request = Request(
+            token_url,
+            data=body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        try:
+            with urlopen(request, timeout=self._settings.timeout_seconds) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except Exception as exc:
+            raise FlightApiError(f"OpenSky auth failed: {exc}") from exc
+
+        access_token = str(payload.get("access_token") or "").strip()
+        expires_in = int(payload.get("expires_in") or 0)
+        if not access_token:
+            raise FlightApiError("OpenSky auth failed: missing access token.")
+
+        self._access_token = access_token
+        # Renew slightly before expiry.
+        self._access_token_expires_at = time.time() + max(expires_in - 30, 30)
+        return self._access_token
+
+    def _load_credentials(self) -> tuple[str, str]:
+        credentials_path = Path(__file__).resolve().parents[2] / "opensky_credentials.local.json"
+        if not credentials_path.exists():
+            return "", ""
+
+        try:
+            payload = json.loads(credentials_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise FlightApiError(f"Failed to read OpenSky credentials: {exc}") from exc
+
+        client_id = str(payload.get("clientId") or "").strip()
+        client_secret = str(payload.get("clientSecret") or "").strip()
+        return client_id, client_secret
 
 
 def _to_float(value: object) -> float | None:
