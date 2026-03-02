@@ -1,6 +1,8 @@
 import json
 import time
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -15,12 +17,34 @@ class FlightApiError(RuntimeError):
     pass
 
 
+class RateLimitStatus:
+    def __init__(
+        self,
+        total_allowed: int | None = None,
+        remaining: int | None = None,
+        resets_at: datetime | None = None,
+        reset_note: str = "",
+    ) -> None:
+        self.total_allowed = total_allowed
+        self.remaining = remaining
+        self.resets_at = resets_at
+        self.reset_note = reset_note
+
+
 class OpenSkyClient:
     def __init__(self, settings: ApiSettings) -> None:
         self._settings = settings
         self._access_token = ""
         self._access_token_expires_at = 0.0
         self._client_id, self._client_secret = self._load_credentials()
+        self._rate_limit_status = RateLimitStatus(
+            total_allowed=None,
+            reset_note="OpenSky does not expose a reset time before the limit is reached.",
+        )
+
+    @property
+    def rate_limit_status(self) -> RateLimitStatus:
+        return self._rate_limit_status
 
     def fetch_nearby_flights(
         self,
@@ -216,8 +240,10 @@ class OpenSkyClient:
         try:
             request = Request(url, headers=self._auth_headers())
             with urlopen(request, timeout=self._settings.timeout_seconds) as response:
+                self._update_rate_limit_status(response.headers)
                 return json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
+            self._update_rate_limit_status(exc.headers)
             if allow_404 and exc.code == 404:
                 return []
             raise FlightApiError(f"OpenSky request failed ({exc.code}) for {path}.") from exc
@@ -283,6 +309,32 @@ class OpenSkyClient:
         client_secret = str(payload.get("clientSecret") or "").strip()
         return client_id, client_secret
 
+    def _update_rate_limit_status(self, headers: object) -> None:
+        if headers is None:
+            return
+
+        total_allowed = _header_int(headers, "X-Rate-Limit-Limit")
+        remaining = _header_int(headers, "X-Rate-Limit-Remaining")
+        retry_after_seconds = (
+            _header_int(headers, "X-Rate-Limit-Retry-After-Seconds")
+            or _header_int(headers, "Retry-After")
+        )
+        response_date = _header_datetime(headers, "Date")
+
+        resets_at = None
+        reset_note = "OpenSky does not expose a reset time before the limit is reached."
+        if retry_after_seconds is not None:
+            base_time = response_date or datetime.now(timezone.utc)
+            resets_at = base_time + timedelta(seconds=retry_after_seconds)
+            reset_note = ""
+
+        self._rate_limit_status = RateLimitStatus(
+            total_allowed=total_allowed,
+            remaining=remaining,
+            resets_at=resets_at,
+            reset_note=reset_note,
+        )
+
 
 def _to_float(value: object) -> float | None:
     try:
@@ -290,4 +342,30 @@ def _to_float(value: object) -> float | None:
             return None
         return float(value)
     except (TypeError, ValueError):
+        return None
+
+
+def _header_int(headers: object, name: str) -> int | None:
+    try:
+        value = headers.get(name)
+    except AttributeError:
+        return None
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _header_datetime(headers: object, name: str) -> datetime | None:
+    try:
+        value = headers.get(name)
+    except AttributeError:
+        return None
+    if not value:
+        return None
+    try:
+        return parsedate_to_datetime(value).astimezone(timezone.utc)
+    except (TypeError, ValueError, IndexError, OverflowError):
         return None
