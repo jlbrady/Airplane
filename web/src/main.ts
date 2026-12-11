@@ -8,6 +8,7 @@ import "@fontsource/space-grotesk/latin-700.css";
 import "leaflet/dist/leaflet.css";
 import "./styles/app.css";
 
+import { inject } from "@vercel/analytics";
 import { fetchVisible, liveUntil, liveWindowOver, nextRefreshDelay, type LoadResult } from "./lib/api";
 import {
   clockTime,
@@ -28,6 +29,8 @@ import { Dial } from "./ui/dial";
 import { renderFlights, revealRow } from "./ui/list";
 import { SkyMap } from "./ui/map";
 import { OptionGroup } from "./ui/options";
+
+inject(); // Vercel Web Analytics: page views only, no cookies.
 
 const BOSTON = { lat: 42.365833, lon: -71.061944 };
 const VIEW_CHANGE_DELAY_MS = 400;
