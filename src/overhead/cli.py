@@ -2,14 +2,14 @@ import argparse
 from dataclasses import replace
 from datetime import timezone
 
-from flight_tracker.provider_adsbdb import AdsbDbClient
-from flight_tracker.provider_opensky import FlightApiError, OpenSkyClient
-from flight_tracker.settings import (
+from overhead.provider_adsbdb import AdsbDbClient
+from overhead.provider_opensky import FlightApiError, OpenSkyClient
+from overhead.settings import (
     DEFAULT_API,
     DEFAULT_OBSERVER,
     DEFAULT_VISIBILITY,
 )
-from flight_tracker.tracker import VisibleFlight, analyze_visible_flights
+from overhead.tracker import VisibleFlight, analyze_visible_flights
 
 
 def describe_observer() -> str:

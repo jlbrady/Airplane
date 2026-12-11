@@ -1,7 +1,7 @@
-from flight_tracker.main import describe_observer, enrich_visible_routes, format_visible_flight_line
-from flight_tracker.models import FlightSnapshot
-from flight_tracker.settings import DEFAULT_OBSERVER
-from flight_tracker.tracker import VisibleFlight
+from overhead.cli import describe_observer, enrich_visible_routes, format_visible_flight_line
+from overhead.models import FlightSnapshot
+from overhead.settings import DEFAULT_OBSERVER
+from overhead.tracker import VisibleFlight
 
 
 def test_describe_observer_contains_base_location() -> None:

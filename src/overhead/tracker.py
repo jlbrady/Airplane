@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
-from flight_tracker.geo import angular_difference_degrees, haversine_km, initial_bearing_degrees
-from flight_tracker.models import FlightSnapshot
-from flight_tracker.settings import ObserverLocation, VisibilityFilter
+from overhead.geo import angular_difference_degrees, haversine_km, initial_bearing_degrees
+from overhead.models import FlightSnapshot
+from overhead.settings import ObserverLocation, VisibilityFilter
 
 
 @dataclass(frozen=True)

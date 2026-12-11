@@ -1,4 +1,4 @@
-from flight_tracker.main import main
+from overhead.cli import main
 
 
 if __name__ == "__main__":

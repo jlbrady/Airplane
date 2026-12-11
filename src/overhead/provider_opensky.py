@@ -8,9 +8,9 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from flight_tracker.geo import bounding_box_for_radius_km
-from flight_tracker.models import FlightSnapshot
-from flight_tracker.settings import ApiSettings, ObserverLocation
+from overhead.geo import bounding_box_for_radius_km
+from overhead.models import FlightSnapshot
+from overhead.settings import ApiSettings, ObserverLocation
 
 
 class FlightApiError(RuntimeError):

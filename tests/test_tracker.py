@@ -1,6 +1,6 @@
-from flight_tracker.models import FlightSnapshot
-from flight_tracker.settings import DEFAULT_OBSERVER, DEFAULT_VISIBILITY
-from flight_tracker.tracker import analyze_visible_flights, filter_visible_flights
+from overhead.models import FlightSnapshot
+from overhead.settings import DEFAULT_OBSERVER, DEFAULT_VISIBILITY
+from overhead.tracker import analyze_visible_flights, filter_visible_flights
 
 
 def test_filter_visible_flights_excludes_ground_and_off_axis() -> None:

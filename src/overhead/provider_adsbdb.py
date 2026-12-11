@@ -4,7 +4,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import urlopen
 
-from flight_tracker.models import FlightSnapshot
+from overhead.models import FlightSnapshot
 
 
 class AdsbDbClient:
