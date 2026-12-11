@@ -1,1 +1,0 @@
-"""Flight destination tracker package."""

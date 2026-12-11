@@ -1,9 +1,27 @@
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
 htmlcov/
-.vscode/
+dist/
+build/
+
+# Node / frontend
+node_modules/
+web/dist/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
 opensky_credentials.local.json
+
+# Editors and tools
+.vscode/
+.idea/
+.vercel/

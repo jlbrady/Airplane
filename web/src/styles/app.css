@@ -1,0 +1,184 @@
+@import "tailwindcss";
+@import "./ledger.css";
+
+/* The site sets these through next/font; here the faces come from @fontsource (main.ts). */
+:root {
+  --font-text: "Inter";
+  --font-display-face: "Space Grotesk";
+}
+
+@layer components {
+  /* Touch screens get the full 44px target the site uses for .btn. */
+  @media (pointer: coarse) {
+    .btn-sm {
+      min-height: 44px;
+      padding-inline: 12px;
+    }
+  }
+
+  /* Rows between hairlines, like the projects list. */
+  .flight-row {
+    display: grid;
+    width: 100%;
+    gap: 2px;
+    padding: 12px 12px 12px 10px;
+    border-left: 2px solid transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+  .flight-row:hover {
+    background: var(--color-panel);
+  }
+  .flight-row[aria-pressed="true"] {
+    background: var(--color-tint-soft);
+    border-left-color: var(--color-accent);
+  }
+  .flight-row:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .dial {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+  .dial svg {
+    display: block;
+    width: clamp(132px, 38vw, 184px);
+    height: auto;
+  }
+  .dial:active {
+    cursor: grabbing;
+  }
+  .dial:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+}
+
+/* ---------- Map: Leaflet's layout CSS is kept, its visible chrome is restyled. ---------- */
+
+.map {
+  border: 1px solid var(--color-line);
+  background: var(--color-panel);
+  font: inherit;
+}
+.map:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* If the Stadia tiles are unavailable we fall back to OpenStreetMap, muted to match. */
+.map.tiles-muted .leaflet-tile-pane {
+  filter: grayscale(1) contrast(0.9) brightness(1.06);
+}
+
+.leaflet-container a {
+  color: var(--color-accent);
+}
+
+.leaflet-bar,
+.leaflet-touch .leaflet-bar {
+  border: 1px solid var(--color-ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+.leaflet-bar a,
+.leaflet-touch .leaflet-bar a,
+.leaflet-bar a:first-child,
+.leaflet-bar a:last-child {
+  width: 36px;
+  height: 36px;
+  line-height: 34px;
+  border-radius: 0;
+  color: var(--color-ink);
+  background: var(--color-bg);
+  font: 500 20px/34px var(--font-sans);
+}
+.leaflet-bar a:first-child {
+  border-bottom: 1px solid var(--color-line);
+}
+.leaflet-bar a:hover {
+  background: var(--color-panel);
+  color: var(--color-ink);
+}
+.leaflet-bar a.leaflet-disabled {
+  color: var(--color-faint);
+  background: var(--color-bg);
+}
+@media (pointer: coarse) {
+  .leaflet-bar a,
+  .leaflet-touch .leaflet-bar a,
+  .leaflet-bar a:first-child,
+  .leaflet-bar a:last-child {
+    width: 44px;
+    height: 44px;
+    line-height: 42px;
+  }
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background: rgb(255 255 255 / 0.9);
+  color: var(--color-mut);
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 2px 6px;
+}
+
+/* Observer pin: an ink dot inside a 44px touch target. */
+.observer-pin {
+  display: grid;
+  place-items: center;
+}
+.observer-pin::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--color-ink);
+  border: 3px solid var(--color-bg);
+  outline: 1px solid var(--color-ink);
+}
+.leaflet-marker-draggable.observer-pin {
+  cursor: move;
+}
+
+/* Planes: ink silhouettes rotated to heading; the selected one is accent, larger, ringed. */
+.plane {
+  display: grid;
+  place-items: center;
+  color: var(--color-ink);
+}
+.plane svg {
+  width: 22px;
+  height: 22px;
+  transform: rotate(var(--heading, 0deg));
+  stroke: var(--color-bg);
+  stroke-width: 1.5px;
+  paint-order: stroke;
+  overflow: visible;
+}
+.plane .no-heading {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: currentColor;
+  outline: 2px solid var(--color-bg);
+}
+.plane.is-selected {
+  color: var(--color-accent);
+}
+.plane.is-selected svg {
+  width: 30px;
+  height: 30px;
+}
+.plane.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-accent);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.6);
+  z-index: -1;
+}

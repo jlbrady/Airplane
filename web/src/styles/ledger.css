@@ -1,0 +1,154 @@
+/*
+ * Ledger design tokens and components, copied verbatim from the jamesbrady.dev site repo
+ * (jlbrady/james-brady, app/globals.css at commit 110a0d3). Keep the token names and
+ * values in step with that file; app-specific styles live in app.css, not here.
+ * Omitted: the calendar .cell rules, which this app does not use.
+ */
+
+/* Ledger: white ground, black ink, one cobalt accent, hairline rules instead of boxes. */
+@theme {
+  --color-bg: #ffffff;
+  --color-panel: #f6f6f4;
+  --color-line: #dadada;
+  --color-ink: #111111;
+  --color-mut: #5c5c5c;
+  /* Large text and non-text marks only: 3.4:1 on white. */
+  --color-faint: #8a8a8a;
+  --color-accent: #1f44d6;
+  --color-accent-ink: #13297f;
+  /* Minimum sessions and soft "on" states. */
+  --color-tint: #c9d3f7;
+  --color-tint-soft: #eef1fc;
+  --color-off: #efefef;
+  --color-ok: #1f6b3a;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fbf3e2;
+  --font-sans: var(--font-text), system-ui, sans-serif;
+  --font-display: var(--font-display-face), system-ui, sans-serif;
+}
+
+/* Base rules sit in a layer so Tailwind utilities can override them. */
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: var(--color-bg);
+  }
+
+  body {
+    color: var(--color-ink);
+    font-size: 16px;
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+
+  * {
+    min-width: 0;
+  }
+
+  /* Space Grotesk is loaded at 500 to 700; headings default to 600. */
+  .font-display {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  a {
+    color: var(--color-accent);
+    text-underline-offset: 3px;
+  }
+  a:hover {
+    color: var(--color-accent-ink);
+  }
+
+  :where(button, a, textarea, summary, input, select):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@layer components {
+  /* A section opened by a black rule, not a box. */
+  .card {
+    border-top: 1px solid var(--color-ink);
+    padding-top: 16px;
+  }
+
+  .btn,
+  .btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--color-ink);
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .btn {
+    min-height: 44px;
+    padding: 8px 16px;
+    font-size: 15px;
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 4px 10px;
+    border-color: var(--color-faint);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .btn:hover,
+  .btn-sm:hover {
+    background: var(--color-panel);
+  }
+  .btn:disabled,
+  .btn-sm:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  /* Main action, or a strong "on" state. */
+  .btn.primary,
+  .btn-sm.primary {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: #fff;
+  }
+  /* A soft "on" state: minimum logged, out loud, chosen option. */
+  .btn.soft,
+  .btn-sm.soft {
+    background: var(--color-tint-soft);
+    border-color: var(--color-accent-ink);
+    color: var(--color-accent-ink);
+  }
+  .btn-sm.ok {
+    background: #eaf4ee;
+    border-color: var(--color-ok);
+    color: var(--color-ok);
+  }
+  .btn-sm.warn {
+    background: var(--color-warn-soft);
+    border-color: var(--color-warn);
+    color: var(--color-warn);
+  }
+
+  /* Small uppercase label used for chips and section kickers. */
+  .kicker {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}

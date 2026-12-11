@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm --prefix web ci && npm --prefix web run build",
+  "functions": {
+    "src/overhead/api/app.py": {
+      "excludeFiles": "{web/node_modules/**,web/src/**,tests/**,scripts/**,.github/**}"
+    }
+  }
+}
