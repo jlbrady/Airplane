@@ -165,3 +165,8 @@ src/overhead/
 web/           Vite + TypeScript + Tailwind frontend (styles shared with jamesbrady.dev)
 tests/         pytest suite (no network)
 ```
+
+## Licence
+
+The code is [MIT licensed](LICENSE). Bundled and live data keep their own licences and
+terms, listed under [Data sources and licences](#data-sources-and-licences).
