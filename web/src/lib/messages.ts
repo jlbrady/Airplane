@@ -32,6 +32,11 @@ export function flightCount(n: number): string {
   return n === 1 ? "1 plane in view" : `${n} planes in view`;
 }
 
+export const PAUSED_MESSAGE =
+  "That's it for live updates for now. To keep Overhead free for everyone, planes update for " +
+  "two minutes at a time. Press Refresh to keep watching.";
+export const PAUSED_STATUS = "Updates paused";
+
 export const OFFLINE_MESSAGE = "Can't reach Overhead right now. Check your connection.";
 
 export function geolocationMessage(code: number): string {
