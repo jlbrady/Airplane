@@ -4,7 +4,6 @@ version = "0.2.0"
 description = "What plane am I looking at, and where is it going?"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "MIT"
 authors = [{ name = "James Brady" }]
 dependencies = [
   "fastapi>=0.167,<0.168",
