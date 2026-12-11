@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en" class="antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+    <title>Overhead · James Brady</title>
+    <meta
+      name="description"
+      content="What plane am I looking at, and where is it going? Planes in your view, live from open ADS-B data."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="font-sans">
+    <a
+      href="#main"
+      class="sr-only bg-bg px-3 py-2 font-medium focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[2000]"
+      >Skip to content</a
+    >
+
+    <!-- Matches the site's SiteNav: same rule, link styles and active underline. -->
+    <header class="px-[max(5vw,16px)]">
+      <div
+        class="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-8 border-b border-ink max-[700px]:gap-y-0"
+      >
+        <a
+          href="https://jamesbrady.dev"
+          class="py-4 font-display text-lg font-semibold tracking-tight text-ink no-underline"
+          >James Brady</a
+        >
+        <nav aria-label="Main" class="min-w-0">
+          <ul class="relative flex gap-6 overflow-x-auto [scrollbar-width:none]">
+            <li class="flex-none">
+              <a
+                href="https://jamesbrady.dev/projects"
+                class="block border-b-2 border-transparent py-3.5 text-[15px] font-medium whitespace-nowrap text-mut no-underline hover:text-ink"
+                >Projects</a
+              >
+            </li>
+            <li class="flex-none">
+              <a
+                href="https://prep.jamesbrady.dev"
+                class="block border-b-2 border-transparent py-3.5 text-[15px] font-medium whitespace-nowrap text-mut no-underline hover:text-ink"
+                >Prep</a
+              >
+            </li>
+            <li class="flex-none">
+              <a
+                href="/"
+                aria-current="page"
+                class="block border-b-2 border-ink py-3.5 text-[15px] font-medium whitespace-nowrap text-ink no-underline"
+                >Overhead</a
+              >
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="px-[max(5vw,16px)] py-[clamp(24px,4vw,48px)]">
+      <div class="mx-auto max-w-[1240px]">
+        <header class="max-w-[900px]">
+          <h1 class="font-display text-[clamp(36px,6vw,56px)] leading-[1.02] tracking-[-0.03em]">
+            Overhead
+          </h1>
+          <p class="mt-3 max-w-[60ch] text-lg text-mut">
+            Turn the dial to face the way you're looking. See which planes are up there, and
+            where they're going.
+          </p>
+        </header>
+
+        <div
+          class="mt-8 grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-12"
+        >
+          <div class="grid gap-8 lg:sticky lg:top-6">
+            <div
+              id="map"
+              class="map h-[min(52svh,560px)] min-h-[300px]"
+              role="region"
+              aria-label="Map of your view and the planes in it"
+            ></div>
+
+            <section class="card" aria-labelledby="view-heading">
+              <h2 id="view-heading" class="kicker text-mut">Your view</h2>
+              <div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 gap-y-6 sm:gap-x-8">
+                <div id="dial"></div>
+                <div class="grid gap-2">
+                  <h3 class="text-sm font-semibold">Location</h3>
+                  <p id="location-text" class="text-sm text-mut">
+                    Starting point: Boston. Drag the pin or tap the map to move it.
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button id="locate" type="button" class="btn-sm">Use my location</button>
+                    <button id="device-compass" type="button" class="btn-sm" hidden>
+                      Use device compass
+                    </button>
+                  </div>
+                  <p id="compass-note" class="text-sm text-mut" hidden></p>
+                </div>
+                <div class="col-span-2 grid gap-5 sm:grid-cols-[auto_auto] sm:justify-start sm:gap-x-10">
+                  <fieldset>
+                    <legend class="text-sm font-semibold">Field of view</legend>
+                    <div id="fov-options" class="mt-2 flex flex-wrap gap-1.5"></div>
+                  </fieldset>
+                  <fieldset>
+                    <legend class="text-sm font-semibold">Distance</legend>
+                    <div id="radius-options" class="mt-2 flex flex-wrap gap-1.5"></div>
+                  </fieldset>
+                  <fieldset>
+                    <legend class="text-sm font-semibold">Units</legend>
+                    <div id="unit-options" class="mt-2 flex flex-wrap gap-1.5"></div>
+                  </fieldset>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="card" aria-labelledby="flights-heading" aria-busy="true" id="flights-section">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 id="flights-heading" class="kicker text-mut">In view</h2>
+              <span id="data-status" class="inline-flex items-center gap-1.5 text-sm font-medium text-mut">
+                <span id="data-dot" aria-hidden="true" class="size-2 rounded-full border border-mut"></span>
+                <span id="data-label">Loading</span>
+              </span>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-mut">
+              <p id="updated">Looking for planes…</p>
+              <div class="flex items-center gap-3">
+                <span id="countdown" class="tabular-nums"></span>
+                <button id="refresh" type="button" class="btn-sm">Refresh</button>
+              </div>
+            </div>
+            <p id="notice" class="mt-4 border-l-2 border-ink pl-3 text-sm" hidden></p>
+            <p id="announcer" class="sr-only" aria-live="polite"></p>
+            <ol id="flights" class="mt-4 border-t border-line" aria-labelledby="flights-heading"></ol>
+            <p id="empty" class="mt-4 text-mut" hidden></p>
+          </section>
+        </div>
+
+        <section class="card mt-16 max-w-[900px]" aria-labelledby="how-heading">
+          <h2 id="how-heading" class="kicker text-mut">How it works</h2>
+          <div class="mt-4 grid max-w-[65ch] gap-3 text-mut">
+            <p>
+              Aircraft broadcast their position, height and callsign over ADS-B. Volunteers'
+              receivers pick these up and share them through
+              <a href="https://www.adsb.lol/">adsb.lol</a>, with
+              <a href="https://adsb.fi/">adsb.fi</a> as a backup.
+            </p>
+            <p>
+              Overhead keeps the planes within your distance and your field of view, and works
+              out how high each one sits above the horizon, allowing for the curve of the earth.
+              Each callsign is looked up in <a href="https://www.adsbdb.com/">adsbdb</a> to find
+              its route. If the plane is nowhere near that route, it is marked unconfirmed.
+            </p>
+            <p>
+              Positions are usually a few seconds old. Routes come from a callsign database and
+              can be out of date. Heights above the horizon assume you are at sea level.
+            </p>
+            <p>
+              If the live feeds are down, you'll see a recorded example over Boston, clearly
+              labelled. The command-line version can also use the
+              <a href="https://opensky-network.org/">OpenSky Network</a>.
+            </p>
+          </div>
+
+          <h3 class="kicker mt-8 text-mut">Data and credits</h3>
+          <ul class="mt-3 grid max-w-[65ch] gap-1 text-sm text-mut">
+            <li>
+              Positions: contains information from <a href="https://www.adsb.lol/">adsb.lol</a>,
+              made available under the
+              <a href="https://opendatacommons.org/licenses/odbl/1.0/">ODbL</a>, and from
+              <a href="https://adsb.fi/">adsb.fi</a>.
+            </li>
+            <li>Routes: <a href="https://www.adsbdb.com/">adsbdb</a>.</li>
+            <li>
+              Airports: <a href="https://ourairports.com/data/">OurAirports</a> (public domain).
+              Airlines and demo routes:
+              <a href="https://github.com/vradarserver/standing-data">Virtual Radar Server</a>
+              (CC0).
+            </li>
+            <li>
+              Map: <a href="https://stadiamaps.com/">Stadia Maps</a>,
+              <a href="https://stamen.com/">Stamen Design</a>,
+              <a href="https://openmaptiles.org/">OpenMapTiles</a> and
+              <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
+            </li>
+          </ul>
+
+          <h3 class="kicker mt-8 text-mut">Built with</h3>
+          <ul aria-label="Built with" class="mt-3 flex flex-wrap gap-1.5">
+            <li class="kicker bg-panel px-2 py-1 text-mut">Python</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">FastAPI</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">httpx</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">pytest</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">TypeScript</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">Vite</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">Tailwind</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">Leaflet</li>
+            <li class="kicker bg-panel px-2 py-1 text-mut">Vercel</li>
+          </ul>
+          <p class="mt-6 font-medium">
+            <a href="https://github.com/jlbrady/Airplane">Source on GitHub ↗</a>
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <!-- Matches the site's SiteFooter; links from lib/site/profile.ts. -->
+    <footer class="px-[max(5vw,16px)] py-[clamp(24px,4vw,48px)]">
+      <div
+        class="mx-auto flex max-w-[1240px] flex-wrap gap-x-6 gap-y-2 border-t border-line pt-4 text-sm text-mut"
+      >
+        <a href="https://github.com/jlbrady" class="text-mut no-underline hover:text-ink hover:underline">GitHub</a>
+        <a href="https://www.linkedin.com/in/jb-1" class="text-mut no-underline hover:text-ink hover:underline"
+          >LinkedIn</a
+        >
+        <a href="mailto:bradyj96@gmail.com" class="text-mut no-underline hover:text-ink hover:underline">Email</a>
+      </div>
+    </footer>
+  </body>
+</html>
