@@ -96,8 +96,21 @@ class _Runtime:
             await self._client.aclose()
 
 
+def configure_logging(level: str) -> None:
+    """uvicorn and Vercel set up only their own loggers, so without this the app's INFO
+    lines (one per upstream call among them) would be dropped. Adds a stderr handler
+    only when nothing else will print them, so lines are never doubled."""
+    logger = logging.getLogger("overhead")
+    logger.setLevel(level.upper())
+    if not logger.handlers and not logging.getLogger().handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+        logger.addHandler(handler)
+
+
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
     runtime = _Runtime(settings or Settings(), services)
+    configure_logging(runtime.settings.log_level)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

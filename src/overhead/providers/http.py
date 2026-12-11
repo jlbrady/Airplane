@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
@@ -56,12 +57,16 @@ async def send(
     other 5xx, are returned for the caller to interpret.
     """
     attempt = 0
+    host = httpx.URL(url).host
     while True:
+        started = time.perf_counter()
         try:
             response = await client.request(method, url, **kwargs)
         except httpx.TransportError as exc:
-            problem = f"{type(exc).__name__} contacting {httpx.URL(url).host}"
+            problem = f"{type(exc).__name__} contacting {host}"
+            _log_call(source, method, host, type(exc).__name__, started)
         else:
+            _log_call(source, method, host, str(response.status_code), started)
             if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
                 raise RateLimitedError(
                     source, "rate limited (HTTP 429)", retry_after_seconds(response.headers)
@@ -76,3 +81,14 @@ async def send(
         log.info("%s: %s, retrying in %.2fs", source, problem, delay)
         await sleep(delay)
         attempt += 1
+
+
+def _log_call(source: str, method: str, host: str, outcome: str, started: float) -> None:
+    """One line per upstream request, retries included, so logs can count usage per source.
+
+    Only the host is logged: paths carry visitors' coordinates.
+    """
+    elapsed_ms = round((time.perf_counter() - started) * 1000)
+    log.info(
+        "upstream call source=%s %s %s -> %s in %d ms", source, method, host, outcome, elapsed_ms
+    )
