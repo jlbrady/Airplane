@@ -53,9 +53,9 @@ ignore = ["PLR0913", "PLR2004"]
 strict = true
 python_version = "3.12"
 mypy_path = "src"
-packages = ["overhead"]
+files = ["src", "tests", "scripts"]
 
 # TEMPORARY: legacy provider modules, deleted in phase 4 of the refactor.
 [[tool.mypy.overrides]]
-module = ["overhead.provider_adsbdb", "overhead.provider_opensky"]
+module = ["overhead.provider_adsbdb", "overhead.provider_opensky", "tests.test_cli"]
 ignore_errors = true
