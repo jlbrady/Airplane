@@ -1,17 +1,109 @@
 {
  "license": "CC0-1.0",
  "routes": {
-  "AAL1843": {
-   "destination": "KBOS",
-   "origin": "KCLT"
-  },
-  "ACA763": {
-   "destination": "CYYZ",
+  "AAL2600": {
+   "destination": "KDFW",
    "origin": "KBOS"
   },
-  "DAL2646": {
+  "AAL2634": {
+   "destination": "KDCA",
+   "origin": "KBOS"
+  },
+  "BMA301": {
+   "destination": "KBOS",
+   "origin": "TXKF"
+  },
+  "DAL2652": {
+   "destination": "KSAT",
+   "origin": "KBOS"
+  },
+  "DAL2782": {
+   "destination": "KRDU",
+   "origin": "KBOS"
+  },
+  "DAL456": {
+   "destination": "KATL",
+   "origin": "KBOS"
+  },
+  "DAL719": {
+   "destination": "KDCA",
+   "origin": "KBOS"
+  },
+  "DWI2002": {
+   "destination": "KBOS",
+   "origin": "MDSD"
+  },
+  "FDX1406": {
+   "destination": "KBOS",
+   "origin": "KMEM"
+  },
+  "FDX1473": {
+   "destination": "KBOS",
+   "origin": "KMEM"
+  },
+  "FFT1978": {
+   "destination": "KBOS",
+   "origin": "KMCO"
+  },
+  "JBU261": {
+   "destination": "TJSJ",
+   "origin": "KBOS"
+  },
+  "JBU851": {
+   "destination": "KMCO",
+   "origin": "KBOS"
+  },
+  "RPA3423": {
+   "destination": "KBGR",
+   "origin": "KEWR"
+  },
+  "RPA4357": {
+   "destination": "KBOS",
+   "origin": "KJFK"
+  },
+  "RPA4389": {
+   "destination": "KCMH",
+   "origin": "KBOS"
+  },
+  "RPA5599": {
+   "destination": "KORF",
+   "origin": "KBOS"
+  },
+  "RPA5604": {
+   "destination": "KBOS",
+   "origin": "KMEM"
+  },
+  "RPA5720": {
+   "destination": "KJFK",
+   "origin": "KBOS"
+  },
+  "RPA5764": {
+   "destination": "KEWR",
+   "origin": "KBOS"
+  },
+  "SWA2067": {
+   "destination": "KBOS",
+   "origin": "KBWI"
+  },
+  "SWA3410": {
+   "destination": "KBOS",
+   "origin": "KBNA"
+  },
+  "SWA570": {
+   "destination": "KBOS",
+   "origin": "KSTL"
+  },
+  "TAM8165": {
+   "destination": "SBGR",
+   "origin": "KBOS"
+  },
+  "UAL1349": {
    "destination": "KORD",
    "origin": "KBOS"
+  },
+  "UPS237": {
+   "destination": "EGNX",
+   "origin": "KPHL"
   }
  },
  "source": "VRS standing data"
