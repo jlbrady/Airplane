@@ -1,7 +1,7 @@
 import json
 import time
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.error import HTTPError
@@ -315,16 +315,15 @@ class OpenSkyClient:
 
         total_allowed = _header_int(headers, "X-Rate-Limit-Limit")
         remaining = _header_int(headers, "X-Rate-Limit-Remaining")
-        retry_after_seconds = (
-            _header_int(headers, "X-Rate-Limit-Retry-After-Seconds")
-            or _header_int(headers, "Retry-After")
-        )
+        retry_after_seconds = _header_int(
+            headers, "X-Rate-Limit-Retry-After-Seconds"
+        ) or _header_int(headers, "Retry-After")
         response_date = _header_datetime(headers, "Date")
 
         resets_at = None
         reset_note = "OpenSky does not expose a reset time before the limit is reached."
         if retry_after_seconds is not None:
-            base_time = response_date or datetime.now(timezone.utc)
+            base_time = response_date or datetime.now(UTC)
             resets_at = base_time + timedelta(seconds=retry_after_seconds)
             reset_note = ""
 
@@ -366,6 +365,6 @@ def _header_datetime(headers: object, name: str) -> datetime | None:
     if not value:
         return None
     try:
-        return parsedate_to_datetime(value).astimezone(timezone.utc)
+        return parsedate_to_datetime(value).astimezone(UTC)
     except (TypeError, ValueError, IndexError, OverflowError):
         return None

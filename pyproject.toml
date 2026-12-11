@@ -46,9 +46,16 @@ ignore = ["PLR0913", "PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR0915"]
+# TEMPORARY: legacy modules replaced in phases 2-4 of the refactor; this block goes with them.
+"src/overhead/{geo,provider_adsbdb,provider_opensky}.py" = ["S", "SIM108", "PLR0911"]
 
 [tool.mypy]
 strict = true
 python_version = "3.12"
 mypy_path = "src"
 packages = ["overhead"]
+
+# TEMPORARY: legacy provider modules, deleted in phase 4 of the refactor.
+[[tool.mypy.overrides]]
+module = ["overhead.provider_adsbdb", "overhead.provider_opensky"]
+ignore_errors = true

@@ -1,6 +1,5 @@
 import math
 
-
 EARTH_RADIUS_KM = 6371.0088
 KM_PER_DEGREE_LAT = 111.32
 
@@ -16,10 +15,7 @@ def haversine_km(
     dlat = lat2_rad - lat1_rad
     dlon = math.radians(lon2 - lon1)
 
-    a = (
-        math.sin(dlat / 2) ** 2
-        + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(dlon / 2) ** 2
-    )
+    a = math.sin(dlat / 2) ** 2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(dlon / 2) ** 2
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return EARTH_RADIUS_KM * c
 
@@ -35,10 +31,9 @@ def initial_bearing_degrees(
     dlon = math.radians(lon2 - lon1)
 
     y = math.sin(dlon) * math.cos(lat2_rad)
-    x = (
-        math.cos(lat1_rad) * math.sin(lat2_rad)
-        - math.sin(lat1_rad) * math.cos(lat2_rad) * math.cos(dlon)
-    )
+    x = math.cos(lat1_rad) * math.sin(lat2_rad) - math.sin(lat1_rad) * math.cos(
+        lat2_rad
+    ) * math.cos(dlon)
 
     bearing = math.degrees(math.atan2(y, x))
     return (bearing + 360.0) % 360.0

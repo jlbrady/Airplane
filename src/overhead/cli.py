@@ -1,6 +1,6 @@
 import argparse
 from dataclasses import replace
-from datetime import timezone
+from datetime import UTC
 
 from overhead.provider_adsbdb import AdsbDbClient
 from overhead.provider_opensky import FlightApiError, OpenSkyClient
@@ -29,13 +29,12 @@ def format_visible_flight_line(
     return f"{callsign}: {origin} -> {destination} ({distance_km:.1f} km)"
 
 
-def enrich_visible_routes(client: OpenSkyClient, flights: list[VisibleFlight]) -> list[VisibleFlight]:
+def enrich_visible_routes(
+    client: OpenSkyClient, flights: list[VisibleFlight]
+) -> list[VisibleFlight]:
     snapshots = [item.flight for item in flights]
     enriched = client.enrich_routes_for_flights(snapshots)
-    return [
-        replace(item, flight=enriched[index])
-        for index, item in enumerate(flights)
-    ]
+    return [replace(item, flight=enriched[index]) for index, item in enumerate(flights)]
 
 
 def format_rate_limit_line(client: OpenSkyClient) -> list[str]:
@@ -46,7 +45,7 @@ def format_rate_limit_line(client: OpenSkyClient) -> list[str]:
     remaining = "UNKNOWN" if status.remaining is None else str(status.remaining)
 
     if status.resets_at is not None:
-        reset_text = status.resets_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        reset_text = status.resets_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
     else:
         reset_text = status.reset_note or "NOT PROVIDED BY OPENSKY"
 
