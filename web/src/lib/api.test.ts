@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fetchVisible, nextRefreshDelay, REFRESH_S } from "./api";
+import { fetchVisible, LIVE_WINDOW_S, liveUntil, liveWindowOver, nextRefreshDelay, REFRESH_S } from "./api";
 import { OFFLINE_MESSAGE } from "./messages";
 
 const view = { lat: 42.37, lon: -71.06, bearing: 20, fov: 90, radiusKm: 35 };
@@ -59,5 +59,21 @@ describe("fetchVisible", () => {
   it("lets aborts through so stale requests are dropped", async () => {
     const abort = () => Promise.reject(new DOMException("aborted", "AbortError"));
     await expect(fetchVisible(view, { fetch: abort })).rejects.toThrow("aborted");
+  });
+});
+
+describe("live window", () => {
+  it("lasts two minutes from the person's last action", () => {
+    expect(LIVE_WINDOW_S).toBe(120);
+    const until = liveUntil(1_000_000);
+    expect(until).toBe(1_120_000);
+    expect(liveWindowOver(until, 1_119_999)).toBe(false);
+    expect(liveWindowOver(until, 1_120_000)).toBe(true);
+  });
+
+  it("allows three automatic refreshes after the opening load, then pauses", () => {
+    const until = liveUntil(0);
+    const allowed = [30, 60, 90, 120].map((s) => !liveWindowOver(until, s * 1000));
+    expect(allowed).toEqual([true, true, true, false]);
   });
 });

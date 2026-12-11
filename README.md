@@ -80,7 +80,8 @@ The code is [MIT licensed](LICENSE). Details on the bundled data are in
 
 - Routes come from a callsign database, not the flight plan, so some may be out of date.
 - Private planes rarely have routes. Coverage depends on volunteer receivers.
-- Positions refresh every 30 s. Heights above the horizon assume you are at sea level.
+- Positions refresh every 30 s for two minutes, then pause until you press Refresh or
+  change the view, to save requests. Heights above the horizon assume you are at sea level.
 - Phone compasses are easily disturbed. The dial is the dependable input.
 - adsb.lol allows about 500 requests a day per IP without a key. Caching shares requests
   between visitors. If the limit is hit, the app says when to retry or shows the demo.

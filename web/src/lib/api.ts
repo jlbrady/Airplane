@@ -5,6 +5,17 @@ import { visibleUrl, type ViewRequest } from "./query";
 import type { ApiError, VisibleResponse } from "./types";
 
 export const REFRESH_S = 30;
+/** Automatic refreshes run this long after the person last did something, then pause. */
+export const LIVE_WINDOW_S = 120;
+
+/** Until when automatic refreshes may run, after a person's action at `now`. */
+export function liveUntil(now: number): number {
+  return now + LIVE_WINDOW_S * 1000;
+}
+
+export function liveWindowOver(until: number, now: number): boolean {
+  return now >= until;
+}
 
 export type LoadErrorKind = "rate_limited" | "unavailable" | "offline" | "invalid" | "internal";
 

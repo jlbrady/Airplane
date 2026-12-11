@@ -8,12 +8,14 @@ import "@fontsource/space-grotesk/latin-700.css";
 import "leaflet/dist/leaflet.css";
 import "./styles/app.css";
 
-import { fetchVisible, nextRefreshDelay, type LoadResult } from "./lib/api";
+import { fetchVisible, liveUntil, liveWindowOver, nextRefreshDelay, type LoadResult } from "./lib/api";
 import {
   clockTime,
   countdownText,
   flightCount,
   geolocationMessage,
+  PAUSED_MESSAGE,
+  PAUSED_STATUS,
   recordedAt,
   waitPhrase,
 } from "./lib/messages";
@@ -54,6 +56,8 @@ const state = {
   selected: null as string | null,
   loading: false,
   nextAt: 0,
+  liveUntil: 0,
+  paused: false,
   manual: false,
   lastAnnounced: "",
 };
@@ -79,6 +83,7 @@ const ui = {
 
 let inflight: AbortController | null = null;
 let viewTimer: number | undefined;
+let viewChangedByPerson = false;
 
 async function load(): Promise<void> {
   inflight?.abort();
@@ -105,16 +110,46 @@ async function load(): Promise<void> {
   state.manual = false;
 }
 
-/** Reload soon after the view changes, once the dial or pin has settled. */
-function viewChanged(): void {
+/** Load because the person did something: live updates run for another two minutes. */
+function loadForPerson(): void {
+  state.liveUntil = liveUntil(Date.now());
+  state.paused = false;
+  void load();
+}
+
+/** An automatic refresh, unless the live window has run out: then pause until they act. */
+function autoRefresh(): void {
+  if (!liveWindowOver(state.liveUntil, Date.now())) {
+    void load();
+    return;
+  }
+  state.paused = true;
+  state.nextAt = 0;
+  renderStatus();
+  ui.announcer.textContent = PAUSED_MESSAGE;
+}
+
+/**
+ * Reload soon after the view changes, once the dial or pin has settled. The device compass
+ * jitters with every hand movement, so it is not a person acting: it never extends live
+ * updates, and once they have paused it only moves the dial and map.
+ */
+function viewChanged(byPerson = true): void {
+  if (!byPerson && state.paused) return;
+  viewChangedByPerson ||= byPerson;
   window.clearTimeout(viewTimer);
-  viewTimer = window.setTimeout(() => void load(), VIEW_CHANGE_DELAY_MS);
+  viewTimer = window.setTimeout(() => {
+    const person = viewChangedByPerson;
+    viewChangedByPerson = false;
+    if (person) loadForPerson();
+    else if (!state.paused) void load();
+  }, VIEW_CHANGE_DELAY_MS);
 }
 
 function tick(): void {
   if (document.hidden || state.loading || state.nextAt === 0) return;
   const remaining = Math.ceil((state.nextAt - Date.now()) / 1000);
-  if (remaining <= 0) void load();
+  if (remaining <= 0) autoRefresh();
   else ui.countdown.textContent = countdownText(remaining);
 }
 
@@ -138,10 +173,13 @@ function renderStatus(): void {
   ui.refresh.disabled = loading;
 
   const live = data?.data.kind === "live";
-  ui.dot.className = live ? "size-2 rounded-full bg-accent" : "size-2 rounded-full border border-mut";
-  ui.dataLabel.textContent = data ? (live ? "Live data" : "Demo data") : loading ? "Loading" : "No data";
+  const showLive = live && !state.paused;
+  ui.dot.className = showLive ? "size-2 rounded-full bg-accent" : "size-2 rounded-full border border-mut";
+  const label = state.paused ? PAUSED_STATUS : live ? "Live data" : "Demo data";
+  ui.dataLabel.textContent = data ? label : loading ? "Loading" : "No data";
 
   if (loading) ui.countdown.textContent = "Refreshing…";
+  else if (state.paused) ui.countdown.textContent = "";
   if (!data) {
     ui.updated.textContent = loading ? "Looking for planes…" : "";
   } else if (live) {
@@ -151,7 +189,9 @@ function renderStatus(): void {
   }
 
   const notices: string[] = [];
-  if (result && !result.ok) {
+  if (state.paused) {
+    notices.push(PAUSED_MESSAGE);
+  } else if (result && !result.ok) {
     const { error } = result;
     const wait = error.retryAfterS ? ` Trying again ${waitPhrase(error.retryAfterS)}.` : "";
     notices.push(error.message + (error.message.includes("Try again") ? "" : wait));
@@ -197,11 +237,11 @@ function moveTo(lat: number, lon: number, source: "device" | "pin", fit: boolean
   viewChanged();
 }
 
-function setBearing(bearing: number): void {
+function setBearing(bearing: number, byPerson = true): void {
   if (bearing === state.view.bearing) return;
   state.view = { ...state.view, bearing };
   map.setView(state.view, false);
-  viewChanged();
+  viewChanged(byPerson);
 }
 
 const map = new SkyMap($("map", HTMLElement), state.view, {
@@ -292,7 +332,7 @@ const compass = new DeviceCompass(
     if (now - lastHeadingAt < 100) return;
     lastHeadingAt = now;
     dial.set(heading, state.view.fov);
-    setBearing(snap(heading, BEARING_STEP));
+    setBearing(snap(heading, BEARING_STEP), false);
   },
   () => {
     stopCompass();
@@ -327,6 +367,7 @@ if (hasOrientationApi() && matchMedia("(pointer: coarse)").matches) {
         ui.compassButton.className = "btn-sm soft";
         ui.compassButton.setAttribute("aria-pressed", "true");
         showCompassNote("Hold your phone flat and point the top where you're looking.");
+        loadForPerson(); // Turning the compass on is a person acting; its later readings are not.
       } else if (outcome === "denied") {
         showCompassNote("Compass access was turned down. Turn the dial instead.");
       } else {
@@ -340,10 +381,10 @@ if (hasOrientationApi() && matchMedia("(pointer: coarse)").matches) {
 
 ui.refresh.addEventListener("click", () => {
   state.manual = true;
-  void load();
+  loadForPerson();
 });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && state.nextAt !== 0 && Date.now() >= state.nextAt) void load();
+  if (!document.hidden && state.nextAt !== 0 && Date.now() >= state.nextAt) autoRefresh();
 });
 window.setInterval(tick, 1000);
-void load();
+loadForPerson();
