@@ -53,3 +53,8 @@ python_version = "3.12"
 mypy_path = "src"
 files = ["src", "tests", "scripts"]
 
+
+# Vercel resolves this as a file path from the project root (src/overhead/api/app.py);
+# `uv sync` there installs this package, so its `overhead.*` imports resolve.
+[tool.vercel]
+entrypoint = "src.overhead.api.app:app"

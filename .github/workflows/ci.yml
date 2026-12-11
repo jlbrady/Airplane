@@ -54,3 +54,17 @@ jobs:
         run: npm test
       - name: Build
         run: npx vite build
+
+  docker:
+    name: Docker image (fallback deploy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build -t overhead:ci .
+      - name: Smoke test
+        run: |
+          docker run -d --name overhead -p 8000:8000 -e OVERHEAD_POSITION_SOURCES=adsblol overhead:ci
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
+          curl -sf localhost:8000/ | grep -q "<title>Overhead"
+          docker rm -f overhead
