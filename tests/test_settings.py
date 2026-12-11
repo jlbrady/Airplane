@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -39,3 +41,14 @@ def test_opensky_credentials_must_come_in_pairs(monkeypatch: pytest.MonkeyPatch)
     s = settings(monkeypatch, opensky_client_id="me", opensky_client_secret="shh")  # noqa: S106
     assert s.opensky_client_secret is not None
     assert "shh" not in repr(s)  # secrets never appear in logs or tracebacks
+
+
+def test_env_example_documents_every_setting() -> None:
+    example = Path(__file__).resolve().parents[1] / ".env.example"
+    documented = {
+        line.split("=", 1)[0]
+        for line in example.read_text().splitlines()
+        if line.startswith("OVERHEAD_")
+    }
+    expected = {f"OVERHEAD_{name.upper()}" for name in Settings.model_fields}
+    assert documented == expected
