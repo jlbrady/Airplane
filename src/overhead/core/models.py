@@ -64,6 +64,8 @@ class Route:
     origin: Airport
     destination: Airport
     source: str
+    airline: Airline | None = None
+    """The operating airline, when the route source names one."""
     plausible: bool | None = None
     """Whether the aircraft's position fits this route. None when it could not be checked."""
 
