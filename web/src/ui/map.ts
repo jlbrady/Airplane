@@ -20,8 +20,7 @@ const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-/** Swap to OpenStreetMap after this many Stadia tile failures with no success. */
-const TILE_ERRORS_BEFORE_FALLBACK = 4;
+const STADIA_PROBE_URL = "https://tiles.stadiamaps.com/tiles/stamen_toner_lite/0/0/0.png";
 
 function token(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -79,7 +78,7 @@ export class SkyMap {
       attributionControl: false,
     });
     L.control.attribution({ prefix: '<a href="https://leafletjs.com">Leaflet</a>' }).addTo(this.map);
-    this.addTiles(element);
+    void this.addTiles(element);
 
     this.ring = L.circle([view.lat, view.lon], {
       radius: view.radiusKm * 1000,
@@ -122,25 +121,26 @@ export class SkyMap {
 
   private readonly onSelect: (hex: string) => void;
 
-  private addTiles(element: HTMLElement): void {
-    let loaded = false;
-    let errors = 0;
-    const stadia = L.tileLayer(STADIA_URL, {
-      attribution: STADIA_ATTRIBUTION,
-      maxZoom: 18,
-      detectRetina: false,
-    });
-    stadia.on("tileload", () => (loaded = true));
-    stadia.on("tileerror", () => {
-      errors += 1;
-      if (loaded || errors < TILE_ERRORS_BEFORE_FALLBACK) return;
-      // Stadia refuses domains that aren't registered with it (e.g. preview deploys).
-      this.map.removeLayer(stadia);
+  /**
+   * Stadia only serves domains registered with it; others get a "401" picture that still
+   * loads as an image. So fetch one tile first, and use muted OpenStreetMap tiles if
+   * Stadia refuses this domain (e.g. preview deploys) or can't be reached.
+   */
+  private async addTiles(element: HTMLElement): Promise<void> {
+    let stadiaOk = false;
+    try {
+      stadiaOk = (await fetch(STADIA_PROBE_URL, { credentials: "omit" })).ok;
+    } catch {
+      // Unreachable or blocked: fall through to OpenStreetMap.
+    }
+    if (stadiaOk) {
+      L.tileLayer(STADIA_URL, { attribution: STADIA_ATTRIBUTION, maxZoom: 18 }).addTo(this.map);
+    } else {
       element.classList.add("tiles-muted");
       L.tileLayer(OSM_URL, { attribution: OSM_ATTRIBUTION, maxZoom: 19 }).addTo(this.map);
-    });
-    stadia.addTo(this.map);
+    }
   }
+
 
   /** Move the pin, cone and ring. `fit` zooms the map to the whole view. */
   setView(view: ViewShape, fit: boolean): void {
