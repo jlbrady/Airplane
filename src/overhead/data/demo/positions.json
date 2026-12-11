@@ -1,0 +1,136 @@
+{
+ "source": "adsb.lol",
+ "license": "ODbL-1.0",
+ "recorded_at": "2026-12-11T06:19:59.505000+00:00",
+ "center": {
+  "lat": 42.365833,
+  "lon": -71.061944
+ },
+ "now": 1796969999505,
+ "ac": [
+  {
+   "hex": "ae0568",
+   "flight": "RCH2164 ",
+   "r": "86-0011",
+   "t": "C5M",
+   "lat": 42.271018,
+   "lon": -71.493728,
+   "alt_baro": 32000,
+   "gs": 324.0,
+   "track": 206.0,
+   "seen_pos": 1.32,
+   "seen": 1.3
+  },
+  {
+   "hex": "a3c8d1",
+   "flight": "DAL2092 ",
+   "r": "N343DU",
+   "lat": 42.373718,
+   "lon": -71.028156,
+   "alt_baro": "ground",
+   "gs": 0.1,
+   "true_heading": 236.25,
+   "seen_pos": 8.16,
+   "seen": 2.5
+  },
+  {
+   "hex": "a3a8c0",
+   "flight": "DAL2646 ",
+   "r": "N335DU",
+   "t": "BCS3",
+   "lat": 42.365021,
+   "lon": -71.024473,
+   "alt_baro": "ground",
+   "gs": 0.1,
+   "true_heading": 253.12,
+   "seen_pos": 2.1,
+   "seen": 0.2
+  },
+  {
+   "hex": "a6b4f7",
+   "r": "N531JL",
+   "t": "A320",
+   "lat": 42.372475,
+   "lon": -71.02337,
+   "alt_baro": "ground",
+   "gs": 0.0,
+   "true_heading": 61.88,
+   "seen_pos": 9.149,
+   "seen": 0.2
+  },
+  {
+   "hex": "a4053c",
+   "flight": "BOSP29  ",
+   "r": "N35820",
+   "lat": 42.371281,
+   "lon": -71.021805,
+   "alt_baro": "ground",
+   "gs": 14.2,
+   "track": 42.19,
+   "seen_pos": 29.045,
+   "seen": 29.0
+  },
+  {
+   "hex": "a0b199",
+   "flight": "AAL1843 ",
+   "r": "N144AN",
+   "t": "A321",
+   "lat": 42.361656,
+   "lon": -71.021789,
+   "alt_baro": "ground",
+   "gs": 0.0,
+   "seen_pos": 2.834,
+   "seen": 0.7
+  },
+  {
+   "hex": "a03fff",
+   "r": "N115NN",
+   "t": "A321",
+   "lat": 42.362057,
+   "lon": -71.021368,
+   "alt_baro": "ground",
+   "gs": 0.0,
+   "seen_pos": 0.655,
+   "seen": 0.7
+  },
+  {
+   "hex": "c012a7",
+   "flight": "ACA763  ",
+   "r": "C-FHBQ",
+   "t": "BCS3",
+   "lat": 42.363213,
+   "lon": -71.019651,
+   "alt_baro": "ground",
+   "gs": 0.0,
+   "true_heading": 140.62,
+   "seen_pos": 1.09,
+   "seen": 1.1
+  },
+  {
+   "hex": "a6ec56",
+   "flight": ".N545UW ",
+   "r": "N545UW",
+   "t": "A321",
+   "lat": 42.360111,
+   "lon": -71.018247,
+   "alt_baro": "ground",
+   "gs": 0.0,
+   "seen_pos": 2.834,
+   "seen": 1.1
+  },
+  {
+   "hex": "ab2ae1",
+   "flight": "CMB524  ",
+   "r": "N819AX",
+   "t": "B772",
+   "lat": 42.359883,
+   "lon": -70.824897,
+   "alt_baro": 39000,
+   "alt_geom": 38400,
+   "gs": 600.1,
+   "track": 65.48,
+   "seen_pos": 0.006,
+   "seen": 0.0
+  }
+ ]
+}
