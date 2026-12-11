@@ -1,132 +1,124 @@
+"""Command-line interface: a thin layer over SkyService.
+
+overhead                              # Boston demo location, looking NNE
+overhead --lat 51.47 --lon -0.45 --bearing 270 --fov 120 --units metric
+"""
+
+from __future__ import annotations
+
 import argparse
-from dataclasses import replace
-from datetime import UTC
+import asyncio
+import logging
+import sys
+from collections.abc import Callable, Sequence
+from datetime import datetime
 
-from overhead.provider_adsbdb import AdsbDbClient
-from overhead.provider_opensky import FlightApiError, OpenSkyClient
-from overhead.settings import (
-    DEFAULT_API,
-    DEFAULT_OBSERVER,
-    DEFAULT_VISIBILITY,
+from pydantic import ValidationError
+
+from overhead.core.explain import explain_empty
+from overhead.core.models import GeoPoint, SkyReport, SourceKind, ViewParams
+from overhead.core.sky import compass_point
+from overhead.factory import build_client, build_service
+from overhead.format import Units, altitude, distance, flight_name, route_text, where_in_sky
+from overhead.service import NoLiveDataError
+from overhead.settings import Settings
+
+DEFAULT_VIEW = ViewParams(
+    position=GeoPoint(42.365833, -71.061944),  # 50 Causeway St, Boston
+    bearing_deg=20.0,
+    fov_deg=90.0,
+    radius_km=35.0,
 )
-from overhead.tracker import VisibleFlight, analyze_visible_flights
 
 
-def describe_observer() -> str:
-    return (
-        f"Observer: {DEFAULT_OBSERVER.address} "
-        f"(lat={DEFAULT_OBSERVER.latitude}, lon={DEFAULT_OBSERVER.longitude}), "
-        f"view bearing={DEFAULT_OBSERVER.view_bearing_degrees} degrees"
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="overhead",
+        description="What plane am I looking at, and where is it going?",
     )
-
-
-def format_visible_flight_line(
-    callsign: str,
-    origin: str,
-    destination: str,
-    distance_km: float,
-) -> str:
-    return f"{callsign}: {origin} -> {destination} ({distance_km:.1f} km)"
-
-
-def enrich_visible_routes(
-    client: OpenSkyClient, flights: list[VisibleFlight]
-) -> list[VisibleFlight]:
-    snapshots = [item.flight for item in flights]
-    enriched = client.enrich_routes_for_flights(snapshots)
-    return [replace(item, flight=enriched[index]) for index, item in enumerate(flights)]
-
-
-def format_rate_limit_line(client: OpenSkyClient) -> list[str]:
-    status = client.rate_limit_status
-    total_allowed = (
-        "NOT PROVIDED BY OPENSKY" if status.total_allowed is None else str(status.total_allowed)
-    )
-    remaining = "UNKNOWN" if status.remaining is None else str(status.remaining)
-
-    if status.resets_at is not None:
-        reset_text = status.resets_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
-    else:
-        reset_text = status.reset_note or "NOT PROVIDED BY OPENSKY"
-
-    return [
-        f"OpenSky total requests allowed: {total_allowed}",
-        f"OpenSky requests remaining: {remaining}",
-        f"OpenSky rate limit resets: {reset_text}",
-    ]
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Track visible flights by observer viewpoint.")
+    d = DEFAULT_VIEW
+    parser.add_argument("--lat", type=_bounded(-90, 90), default=d.position.lat)
+    parser.add_argument("--lon", type=_bounded(-180, 180), default=d.position.lon)
     parser.add_argument(
-        "--max-distance-km",
-        type=float,
-        default=DEFAULT_VISIBILITY.max_distance_km,
-        help="Visibility radius in kilometers.",
+        "--bearing", type=_bounded(0, 360), default=d.bearing_deg, help="degrees from north"
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--fov", type=_bounded(1, 360), default=d.fov_deg, help="width of view in degrees"
+    )
+    parser.add_argument("--radius-km", type=_bounded(1, 100), default=d.radius_km)
+    parser.add_argument("--units", type=Units, choices=list(Units), default=Units.IMPERIAL)
+    parser.add_argument("-v", "--verbose", action="store_true", help="show upstream logging")
+    return parser
 
 
-def main() -> None:
-    args = parse_args()
-    visibility = replace(DEFAULT_VISIBILITY, max_distance_km=args.max_distance_km)
+def _bounded(low: float, high: float) -> Callable[[str], float]:
+    def parse(text: str) -> float:
+        value = float(text)
+        if not low <= value <= high:
+            msg = f"must be between {low:g} and {high:g}"
+            raise argparse.ArgumentTypeError(msg)
+        return value
 
-    print(describe_observer())
-    print("Fetching nearby flights from OpenSky...")
+    return parse
 
+
+def render(report: SkyReport, units: Units, now: datetime) -> str:
+    v, f = report.view, report.freshness
+    lines = [
+        f"Looking {compass_point(v.bearing_deg)} ({v.bearing_deg:g}°), {v.fov_deg:g}° wide, "
+        f"within {distance(v.radius_km, units)} of {v.position.lat:.4f}, {v.position.lon:.4f}",
+    ]
+    if f.kind is SourceKind.DEMO:
+        lines.append(f"Demo data, recorded {f.data_time:%d %b %Y %H:%M} UTC. {f.fallback_reason}")
+    else:
+        age = max(0, round((now - f.data_time).total_seconds()))
+        lines.append(f"Live data from {f.source}, {age} s old.")
+    lines.append("")
+
+    if not report.sightings:
+        lines.append(explain_empty(report.diagnostics))
+        return "\n".join(lines)
+
+    for number, s in enumerate(report.sightings, start=1):
+        lines.append(f"{number:>2}  {flight_name(s)}   {route_text(s.route)}")
+        lines.append(
+            f"    {where_in_sky(s.bearing_deg, s.elevation_deg)} · "
+            f"{altitude(s.aircraft.altitude_m, units)} · {distance(s.distance_km, units)} away"
+        )
+    return "\n".join(lines)
+
+
+async def run(view: ViewParams, units: Units, settings: Settings) -> int:
+    async with build_client(settings) as client:
+        service = build_service(settings, client)
+        try:
+            report = await service.look(view)
+        except NoLiveDataError as exc:
+            wait = f" Try again in {exc.retry_after_s} s." if exc.retry_after_s else ""
+            print(f"No live data right now.{wait}", file=sys.stderr)
+            logging.getLogger(__name__).info("all sources failed: %s", exc)
+            return 1
+    print(render(report, units, service.clock()))
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
-        client = OpenSkyClient(DEFAULT_API)
-        flights = client.fetch_nearby_flights(DEFAULT_OBSERVER, visibility.max_distance_km)
-        visible, diagnostics = analyze_visible_flights(flights, DEFAULT_OBSERVER, visibility)
-        if visible:
-            adsbdb_client = AdsbDbClient(timeout_seconds=DEFAULT_API.timeout_seconds)
-            visible = [
-                replace(item, flight=flight)
-                for item, flight in zip(
-                    visible,
-                    adsbdb_client.enrich_routes_for_flights([item.flight for item in visible]),
-                    strict=True,
-                )
-            ]
-            visible = enrich_visible_routes(client, visible)
-    except FlightApiError as exc:
-        print(f"Error: {exc}")
-        return
-    except Exception as exc:
-        print(f"Unexpected error while loading flights: {exc}")
-        return
-
-    for line in format_rate_limit_line(client):
-        print(line)
-
-    if not visible:
-        print("No matching flights were found in the nearby airspace query.")
-        print(
-            "Sample details: "
-            f"fetched={diagnostics.total_flights}, "
-            f"ground={diagnostics.excluded_ground}, "
-            f"too_far={diagnostics.excluded_distance}, "
-            f"outside_angle={diagnostics.excluded_angle}"
-        )
-        print(
-            "This usually means there was no airborne traffic in the current radius/cone, "
-            "or the visible plane was outside the current distance or angle thresholds."
-        )
-        return
-
-    print("Visible flights (origin -> destination):")
-    for item in visible:
-        origin = item.flight.departure_code or "UNKNOWN"
-        destination = item.flight.destination_code or item.flight.destination_name or "UNKNOWN"
-        print(
-            format_visible_flight_line(
-                callsign=item.flight.callsign,
-                origin=origin,
-                destination=destination,
-                distance_km=item.distance_km,
-            )
-        )
-
-
-if __name__ == "__main__":
-    main()
+        settings = Settings()
+    except ValidationError as exc:
+        print(f"Configuration error:\n{exc}", file=sys.stderr)
+        return 2
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else settings.log_level.upper(),
+        format="%(levelname)s %(name)s: %(message)s",
+    )
+    if not args.verbose:
+        logging.getLogger("httpx").setLevel(logging.WARNING)
+    view = ViewParams(
+        position=GeoPoint(args.lat, args.lon),
+        bearing_deg=args.bearing % 360,
+        fov_deg=args.fov,
+        radius_km=args.radius_km,
+    )
+    return asyncio.run(run(view, args.units, settings))
