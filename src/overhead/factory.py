@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
+
 import httpx
 
-from overhead.cache import CachedRouteSource, TTLCache
+from overhead.cache import CachedPositionSource, CachedRouteSource, TTLCache
 from overhead.core.models import Route
 from overhead.data import load_airlines, load_airports
 from overhead.providers.adsbdb import AdsbdbRouteSource
 from overhead.providers.base import PositionSource
+from overhead.providers.cdn_area import CdnAreaSource
 from overhead.providers.demo import DemoPositionSource, DemoRouteSource
 from overhead.providers.http import make_client
 from overhead.providers.opensky import OpenSkySource
@@ -21,12 +25,33 @@ def build_client(settings: Settings) -> httpx.AsyncClient:
     return make_client(timeout_s=settings.http_timeout_s, user_agent=settings.user_agent)
 
 
-def build_service(settings: Settings, client: httpx.AsyncClient) -> SkyService:
+@dataclass(frozen=True, slots=True)
+class Services:
+    sky: SkyService
+    """Answers view requests (/api/visible and the CLI)."""
+    area_sources: Sequence[PositionSource]
+    """Direct live sources behind /api/area. Never includes the CDN area source."""
+
+
+def build_services(settings: Settings, client: httpx.AsyncClient) -> Services:
+    # Short in-memory caches per source: shared within one process (local, Docker, a
+    # warm serverless instance). The CDN does the sharing across instances.
+    direct: list[PositionSource] = [
+        CachedPositionSource(
+            _position_source(name, settings, client),
+            TTLCache(ttl_s=max(1, settings.cdn_max_age_s), max_entries=256),
+        )
+        for name in settings.position_sources
+    ]
+    positions = list(direct)
+    if settings.area_base_url:
+        positions.insert(0, CdnAreaSource(client, settings.area_base_url))
+
     route_cache: TTLCache[str, Route | None] = TTLCache(
         ttl_s=settings.route_cache_ttl_s, negative_ttl_s=settings.route_cache_miss_ttl_s
     )
-    return SkyService(
-        positions=[_position_source(name, settings, client) for name in settings.position_sources],
+    sky = SkyService(
+        positions=positions,
         routes=[CachedRouteSource(AdsbdbRouteSource(client), route_cache)],
         airports=load_airports(),
         airlines=load_airlines(),
@@ -35,6 +60,7 @@ def build_service(settings: Settings, client: httpx.AsyncClient) -> SkyService:
         max_concurrent_lookups=settings.max_concurrent_lookups,
         route_lookup_budget_s=settings.route_lookup_budget_s,
     )
+    return Services(sky=sky, area_sources=direct)
 
 
 def _position_source(

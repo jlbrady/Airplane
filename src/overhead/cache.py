@@ -12,8 +12,8 @@ import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable
 
-from overhead.core.models import Route
-from overhead.providers.base import RouteSource
+from overhead.core.models import GeoPoint, Route
+from overhead.providers.base import PositionSnapshot, PositionSource, RouteSource
 
 
 class TTLCache[K: Hashable, V]:
@@ -89,3 +89,25 @@ class CachedRouteSource:
     async def route_for(self, callsign: str) -> Route | None:
         key = callsign.strip().upper()
         return await self._cache.get_or_load(key, lambda: self._inner.route_for(key))
+
+
+class CachedPositionSource:
+    """Wraps a PositionSource with a short TTLCache keyed on the requested area.
+
+    Errors are not cached, so a failed fetch is retried by the next request.
+    """
+
+    def __init__(self, inner: PositionSource, cache: TTLCache[AreaKey, PositionSnapshot]) -> None:
+        self._inner = inner
+        self._cache = cache
+
+    @property
+    def name(self) -> str:
+        return self._inner.name
+
+    async def nearby(self, center: GeoPoint, radius_km: float) -> PositionSnapshot:
+        key = (center.lat, center.lon, radius_km)
+        return await self._cache.get_or_load(key, lambda: self._inner.nearby(center, radius_km))
+
+
+AreaKey = tuple[float, float, float]

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Protocol
 
+from overhead.core.area import AREA_RADIUS_KM, MAX_RADIUS_KM, cell_center
 from overhead.core.geo import haversine_km
 from overhead.core.models import (
     Airline,
@@ -58,7 +59,7 @@ class NoLiveDataError(Exception):
 
     @property
     def retry_after_s(self) -> int | None:
-        return _retry_after(self.errors)
+        return retry_after_from(self.errors)
 
 
 class DemoSource(PositionSource, Protocol):
@@ -91,7 +92,7 @@ class SkyService:
                 raise NoLiveDataError(errors)
             snapshot = await self.demo_positions.nearby(view.position, view.radius_km)
             route_sources = self.demo_routes
-            retry_after = _retry_after(errors)
+            retry_after = retry_after_from(errors)
             reason = describe_failure(errors[0]) if errors else "Live data is not set up."
             demo_center = self.demo_positions.center
             if haversine_km(view.position, demo_center) > view.radius_km:
@@ -119,16 +120,10 @@ class SkyService:
     async def _fetch_live(
         self, view: ViewParams
     ) -> tuple[PositionSnapshot | None, list[UpstreamError]]:
-        errors: list[UpstreamError] = []
-        for source in self.positions:
-            try:
-                snapshot = await source.nearby(view.position, view.radius_km)
-            except UpstreamError as exc:
-                log.warning("position source failed: %s", exc)
-                errors.append(exc)
-                continue
-            return snapshot, errors
-        return None, errors
+        if view.radius_km > MAX_RADIUS_KM:
+            msg = f"radius_km must be at most {MAX_RADIUS_KM:g}"
+            raise ValueError(msg)
+        return await fetch_first(self.positions, cell_center(view.position), AREA_RADIUS_KM)
 
     async def _enrich(
         self, sightings: list[Sighting], sources: Sequence[RouteSource]
@@ -190,6 +185,20 @@ class SkyService:
         }
 
 
+async def fetch_first(
+    sources: Sequence[PositionSource], center: GeoPoint, radius_km: float
+) -> tuple[PositionSnapshot | None, list[UpstreamError]]:
+    """Ask each source in turn; the first answer wins. Failures are logged and returned."""
+    errors: list[UpstreamError] = []
+    for source in sources:
+        try:
+            return await source.nearby(center, radius_km), errors
+        except UpstreamError as exc:
+            log.warning("position source failed: %s", exc)
+            errors.append(exc)
+    return None, errors
+
+
 def describe_failure(error: UpstreamError) -> str:
     """One calm sentence about why live data is missing, for people, not logs."""
     if isinstance(error, RateLimitedError):
@@ -199,7 +208,7 @@ def describe_failure(error: UpstreamError) -> str:
     return "The live feed is not responding."
 
 
-def _retry_after(errors: Sequence[UpstreamError]) -> int | None:
+def retry_after_from(errors: Sequence[UpstreamError]) -> int | None:
     for error in errors:
         if isinstance(error, RateLimitedError) and error.retry_after_s is not None:
             return error.retry_after_s

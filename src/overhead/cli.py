@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from overhead.core.explain import explain_empty
 from overhead.core.models import GeoPoint, SkyReport, SourceKind, ViewParams
 from overhead.core.sky import compass_point
-from overhead.factory import build_client, build_service
+from overhead.factory import build_client, build_services
 from overhead.format import Units, altitude, distance, flight_name, route_text, where_in_sky
 from overhead.service import NoLiveDataError
 from overhead.settings import Settings
@@ -90,7 +90,7 @@ def render(report: SkyReport, units: Units, now: datetime) -> str:
 
 async def run(view: ViewParams, units: Units, settings: Settings) -> int:
     async with build_client(settings) as client:
-        service = build_service(settings, client)
+        service = build_services(settings, client).sky
         try:
             report = await service.look(view)
         except NoLiveDataError as exc:

@@ -7,6 +7,7 @@ only ever read from the environment; nothing is loaded from paths inside the pac
 from __future__ import annotations
 
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -55,6 +56,15 @@ class Settings(BaseSettings):
     route_cache_miss_ttl_s: float = Field(default=600, ge=0)
     cdn_max_age_s: int = Field(
         default=15, ge=0, le=300, description="s-maxage on live API responses."
+    )
+    area_base_url: str | None = Field(
+        default=None,
+        description="Public URL of this app (e.g. https://planes.jamesbrady.dev). When set, "
+        "/api/visible reads shared areas through the CDN-cached /api/area endpoint.",
+    )
+    web_dir: Path = Field(
+        default=Path("web/dist"),
+        description="Built frontend to serve at /. Skipped if the folder does not exist.",
     )
     log_level: str = "INFO"
 
