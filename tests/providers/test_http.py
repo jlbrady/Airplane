@@ -1,3 +1,5 @@
+import logging
+
 import httpx
 import pytest
 import respx
@@ -85,6 +87,39 @@ async def test_other_statuses_are_returned_to_caller(
     response = await send(client, "GET", URL, source="t", sleep=fake_sleep)
     assert response.status_code == 404
     assert route.call_count == 1
+
+
+@respx.mock
+async def test_logs_every_attempt_without_the_path(
+    client: httpx.AsyncClient, fake_sleep: FakeSleep, caplog: pytest.LogCaptureFixture
+) -> None:
+    url = "https://example.test/v2/point/42.3658/-71.0619/19"
+    respx.get(url).mock(
+        side_effect=[httpx.ConnectTimeout("slow"), httpx.Response(503), httpx.Response(200)]
+    )
+    with caplog.at_level(logging.INFO, logger="overhead.providers.http"):
+        await send(client, "GET", url, source="feed", sleep=fake_sleep)
+    calls = [r.getMessage() for r in caplog.records if r.getMessage().startswith("upstream call")]
+    assert [c.split(" in ")[0] for c in calls] == [
+        "upstream call source=feed GET example.test -> ConnectTimeout",
+        "upstream call source=feed GET example.test -> 503",
+        "upstream call source=feed GET example.test -> 200",
+    ]
+    assert all(c.endswith(" ms") for c in calls)
+    assert "42.3658" not in caplog.text
+
+
+@respx.mock
+async def test_logs_rate_limited_call(
+    client: httpx.AsyncClient, fake_sleep: FakeSleep, caplog: pytest.LogCaptureFixture
+) -> None:
+    respx.get(URL).respond(429)
+    with (
+        caplog.at_level(logging.INFO, logger="overhead.providers.http"),
+        pytest.raises(RateLimitedError),
+    ):
+        await send(client, "GET", URL, source="feed", sleep=fake_sleep)
+    assert "upstream call source=feed GET example.test -> 429" in caplog.text
 
 
 @pytest.mark.parametrize(
